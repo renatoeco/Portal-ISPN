@@ -179,7 +179,7 @@ st.write("")
 
 with st.form(
     key=f"form_consulta_cnpjs_{st.session_state['cnpjs_editor_versao']}",
-    width=300,
+    width=500,
     border=False
 ):
 
@@ -194,7 +194,7 @@ with st.form(
             "Insira os CNPJs": st.column_config.TextColumn(
                 "Insira os CNPJs",
                 help="Informe o CNPJ em qualquer formato. A limpeza será realizada automaticamente.",
-                width="large"
+                # width="large"
             )
         }
     )
