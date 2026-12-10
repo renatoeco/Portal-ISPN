@@ -2374,6 +2374,7 @@ def editar_registro_entrega(
     # Botões
     # ----------------------------------------------------------
 
+    chave_confirmacao = f"confirmar_exclusao_registro_{lancamento_id}"
 
     with st.container(horizontal=True, horizontal_alignment="distribute"):
 
@@ -2384,7 +2385,6 @@ def editar_registro_entrega(
             width=200
         )
 
-
         excluir = st.button(
             "Excluir",
             icon=":material/delete:",
@@ -2392,11 +2392,15 @@ def editar_registro_entrega(
             width=200
         )
 
+    # O clique em "Excluir" só vale numa execução; guarda a confirmação na sessão.
+    if excluir:
+        st.session_state[chave_confirmacao] = True
+
     # ----------------------------------------------------------
     # Confirmação de exclusão
     # ----------------------------------------------------------
 
-    if excluir:
+    if st.session_state.get(chave_confirmacao):
 
         col1, col2 = st.columns(2)
 
@@ -2415,13 +2419,20 @@ def editar_registro_entrega(
                     key=f"confirmar_exclusao_{lancamento_id}"
                 )
 
-
                 cancelar_exclusao = st.button(
                     "Cancelar",
                     key=f"cancelar_exclusao_{lancamento_id}"
                 )
 
+        if cancelar_exclusao:
+
+            st.session_state.pop(chave_confirmacao, None)
+
+            st.rerun(scope="fragment")
+
         if confirmar_exclusao:
+
+            st.session_state.pop(chave_confirmacao, None)
 
             # Remove o registro somente da entrega correspondente.
             resultado = projetos_ispn.update_one(
@@ -2438,21 +2449,21 @@ def editar_registro_entrega(
                 }
             )
 
-            # Remove os lançamentos dos indicadores vinculados ao registro.
-            colecao_lancamentos.delete_many(
-                {
-                    "id_lanc_entrega": lancamento_object_id
-                }
-            )
-
-            # Remove os lançamentos dos indicadores OEO vinculados ao registro.
-            colecao_lancamentos_oeo.delete_many(
-                {
-                    "id_lanc_entrega": lancamento_object_id
-                }
-            )
-
             if resultado.modified_count:
+
+                # Remove os lançamentos dos indicadores vinculados ao registro.
+                colecao_lancamentos.delete_many(
+                    {
+                        "id_lanc_entrega": lancamento_object_id
+                    }
+                )
+
+                # Remove os lançamentos dos indicadores OEO vinculados ao registro.
+                colecao_lancamentos_oeo.delete_many(
+                    {
+                        "id_lanc_entrega": lancamento_object_id
+                    }
+                )
 
                 st.success(
                     "Registro excluído com sucesso!"
