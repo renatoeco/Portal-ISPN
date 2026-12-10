@@ -441,13 +441,13 @@ if pessoa_logada:
                         lista_generos, 
                         index=genero_index,
                         help=(
-                            "**Mulher cisgênero:** mulher designada do sexo feminino ao nascer.\n\n"
-                            "**Mulher transgênero:** mulher designada do sexo masculino ao nascer.\n\n"
-                            "**Homem cisgênero:** homem designado do sexo masculino ao nascer.\n\n"
-                            "**Homem transgênero:** homem designado do sexo feminino ao nascer.\n\n"
-                            "**Travesti:** pessoa designada do sexo masculino ao nascer que se reconhece como travesti, identidade de gênero geralmente associada à feminilidade.\n\n"
-                            "**Pessoa não-binária:** pessoa que não se identifica exclusivamente como homem ou mulher.\n\n"
-                            "**Prefiro não responder:** opção de não declarar sua identidade de gênero.\n\n"
+                            "**Mulher cisgênero:** pessoa que se identifica como mulher e que foi designada do gênero feminino ao nascer.\n\n"
+                            "**Mulher transgênero:** pessoa que se identifica como mulher e que foi designada do gênero masculino ao nascer.\n\n"
+                            "**Homem cisgênero:** pessoa que se identifica como homem e que foi designada do gênero masculino ao nascer.\n\n"
+                            "**Homem transgênero:** pessoa que se identifica como homem e que foi designada do gênero feminino ao nascer.\n\n"
+                            "**Travesti:** identidade de gênero de pessoas que vivenciam o feminino e se reconhecem como travestis, independentemente de se identificarem também como mulheres. Não é sinônimo de mulher trans.\n\n"
+                            "**Pessoa não-binária:** pessoa cuja identidade de gênero não se limita às categorias 'homem' ou 'mulher'. Pode se identificar com ambas, com nenhuma, ou transitar entre elas (inclui, por exemplo, agênero, gênero fluido e outras autodefinições).\n\n"
+                            "**Prefiro não responder:** opção de não declarar a identidade de gênero\n\n"
                         )                        
                     )
 
