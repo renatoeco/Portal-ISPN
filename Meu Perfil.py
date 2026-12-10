@@ -247,7 +247,7 @@ labels_campos = {
     "e_mail": "E-mail",
     "CPF": "CPF",
     "RG": "RG",
-    "gênero": "Gênero",
+    "id_genero": "Identidade de gênero",
     "raca": "Raça",
     "data_nascimento": "Data de nascimento",
     "escolaridade": "Escolaridade",
@@ -346,7 +346,7 @@ if pessoa_logada:
                 linha("Data de nascimento:", pessoa_logada.get("data_nascimento"))
                 linha("CPF:", pessoa_logada.get("CPF"))
                 linha("RG:", pessoa_logada.get("RG"))
-                linha("Gênero:", pessoa_logada.get("gênero"))
+                linha("Identidade de gênero:", pessoa_logada.get("id_genero"))
                 linha("Raça:", pessoa_logada.get("raca"))
                 linha("Escolaridade:", pessoa_logada.get("escolaridade"))
                 linha("Telefone:", pessoa_logada.get("telefone"))
@@ -428,9 +428,28 @@ if pessoa_logada:
                     cpf = st.text_input("CPF", value=pessoa_logada.get("CPF", ""))
                     rg = st.text_input("RG", value=pessoa_logada.get("RG", ""))
 
-                    lista_generos = ['Masculino', 'Feminino', 'Não binário', 'Outro']
-                    genero_index = lista_generos.index(pessoa_logada.get("gênero", "Masculino")) if pessoa_logada.get("gênero") in lista_generos else 0
-                    genero = st.selectbox("Gênero", lista_generos, index=genero_index)
+                    lista_generos = ['', 'Mulher cisgênero', 'Mulher transgênero', 'Homem cisgênero', 'Homem transgênero', 'Travesti', 'Pessoa não-binária', 'Prefiro não responder', 'Outro']
+
+                    # Recupera a identidade de gênero registrada na chave
+                    valor_genero = pessoa_logada.get("id_genero", "")
+
+                    genero_index = lista_generos.index(valor_genero) if valor_genero in lista_generos else 0
+
+
+                    genero = st.selectbox(
+                        "Identidade de gênero", 
+                        lista_generos, 
+                        index=genero_index,
+                        help=(
+                            "**Mulher cisgênero:** mulher designada do sexo feminino ao nascer.\n\n"
+                            "**Mulher transgênero:** mulher designada do sexo masculino ao nascer.\n\n"
+                            "**Homem cisgênero:** homem designado do sexo masculino ao nascer.\n\n"
+                            "**Homem transgênero:** homem designado do sexo feminino ao nascer.\n\n"
+                            "**Travesti:** pessoa designada do sexo masculino ao nascer que se reconhece como travesti, identidade de gênero geralmente associada à feminilidade.\n\n"
+                            "**Pessoa não-binária:** pessoa que não se identifica exclusivamente como homem ou mulher.\n\n"
+                            "**Prefiro não responder:** opção de não declarar sua identidade de gênero.\n\n"
+                        )                        
+                    )
 
                     lista_raca = ["Amarelo", "Branco", "Índigena", "Pardo", "Preto", ""]
                     valor_raca = pessoa_logada.get("raca", "")
@@ -516,7 +535,7 @@ if pessoa_logada:
                     "e_mail": email,
                     "CPF": cpf,
                     "RG": rg,
-                    "gênero": genero,
+                    "id_genero": genero,
                     "raca": raca,
                     "data_nascimento": data_nascimento.strftime("%d/%m/%Y") if data_nascimento else None,
                     "escolaridade": escolaridade,
