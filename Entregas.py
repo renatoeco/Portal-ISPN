@@ -14,8 +14,7 @@ from funcoes_auxiliares import (
 import plotly.express as px
 from streamlit_scroll_to_top import scroll_to_here
 from streamlit_calendar import calendar
-
-
+from io import BytesIO
 
 
 ###########################################################################################################
@@ -324,6 +323,115 @@ def carregar_entregas():
     )
 
 
+# ==========================================================
+# EXPORTAÇÃO DAS ENTREGAS (XLSX) — SOMENTE ADMIN
+# ==========================================================
+
+
+def carregar_mapa_acoes_estrategicas():
+    """
+    Monta o mapa:
+        id da ação (str) -> {"acao": texto, "programa": nome do programa/área}
+    a partir de programas_areas.acoes_estrategicas[].
+    """
+    mapa = {}
+
+    for programa in programas.find(
+        {"acoes_estrategicas": {"$exists": True}},
+        {"nome_programa_area": 1, "acoes_estrategicas._id": 1, "acoes_estrategicas.acao_estrategica": 1}
+    ):
+        nome_programa = programa.get("nome_programa_area", "")
+
+        for acao in programa.get("acoes_estrategicas", []):
+            if "_id" not in acao:
+                continue
+
+            mapa[str(acao["_id"])] = {
+                "acao": acao.get("acao_estrategica", ""),
+                "programa": nome_programa,
+            }
+
+    return mapa
+
+
+def gerar_xlsx_entregas(df):
+    """
+    Gera o arquivo xlsx (em memória) com todas as entregas,
+    o programa a que pertencem e as ações estratégicas do programa/área associadas.
+    """
+    mapa_acoes = carregar_mapa_acoes_estrategicas()
+
+    def resolver_acoes(lista_ids):
+        if not isinstance(lista_ids, list):
+            return ""
+
+        textos = []
+        for acao_id in lista_ids:
+            info = mapa_acoes.get(str(acao_id))
+
+            if info is None:
+                textos.append(f"Ação não encontrada ({acao_id})")
+            elif info["programa"]:
+                textos.append(f"{info['acao']} [{info['programa']}]")
+            else:
+                textos.append(info["acao"])
+
+        return "\n".join(textos)
+
+    linhas = []
+    for _, entrega in df.iterrows():
+        lancamentos = entrega.get("lancamentos_entregas", [])
+        progresso = entrega.get("progresso")
+
+        linhas.append({
+            "Entrega": entrega.get("nome_da_entrega", ""),
+            "Ações estratégicas do programa/área": resolver_acoes(
+                            entrega.get("acoes_estrat_programa", [])
+                        ),
+            "Programa/Área": entrega.get("programa_str", ""),
+            # "Projeto(s)": entrega.get("projetos_str", ""),
+            
+            # "Situação": entrega.get("situacao", ""),
+            # "Data de início": entrega.get("data_inicio_str", ""),
+            # "Previsão de conclusão": entrega.get("previsao_da_conclusao_str", ""),
+            # "Responsáveis": entrega.get("responsaveis", ""),
+            # "Progresso (%)": progresso if pd.notna(progresso) else None,
+            # "Nº de registros": len(lancamentos) if isinstance(lancamentos, list) else 0,
+        })
+
+    df_export = pd.DataFrame(linhas)
+
+    if not df_export.empty:
+        df_export = df_export.sort_values(
+            ["Programa/Área", "Entrega"]
+        )
+
+    buffer = BytesIO()
+
+    with pd.ExcelWriter(buffer, engine="openpyxl") as writer:
+        df_export.to_excel(writer, index=False, sheet_name="Entregas")
+
+        planilha = writer.sheets["Entregas"]
+
+        from openpyxl.styles import Alignment, Font
+
+        larguras = [40, 50, 20]
+        for i, largura in enumerate(larguras, start=1):
+            planilha.column_dimensions[
+                planilha.cell(row=1, column=i).column_letter
+            ].width = largura
+
+        for celula in planilha[1]:
+            celula.font = Font(bold=True)
+
+        for linha in planilha.iter_rows(min_row=2):
+            for celula in linha:
+                celula.alignment = Alignment(wrap_text=True, vertical="top")
+
+        planilha.freeze_panes = "A2"
+        planilha.auto_filter.ref = planilha.dimensions
+
+    return buffer.getvalue()
 
 
 def grafico_cronograma(df, titulo):
@@ -1289,8 +1397,28 @@ lista_entregas, cronograma_entregas = st.tabs(["Entregas","Cronograma"])
 # --------------------------------------------------
 
 with lista_entregas:
+    
+    st.write("")
 
+    # Verifica se o usuário é admin
+    usuario_admin = "admin" in st.session_state.get("tipo_usuario", [])
+    
+    # Botão de download — somente admin
+    if usuario_admin:
+        
+        with st.container(horizontal=True, horizontal_alignment="right"):
 
+            st.download_button(
+                "Baixar todas as entregas (xlsx)",
+                data=gerar_xlsx_entregas(df_entregas),
+                file_name=f"entregas_{datetime.now().strftime("%d-%m-%Y")}.xlsx",
+                mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                icon=":material/download:",
+                type="tertiary",
+                key="baixar_entregas_xlsx",
+            )
+            
+        st.write("")
 
     render_entregas()
 
