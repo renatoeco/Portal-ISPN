@@ -384,17 +384,16 @@ def gerar_xlsx_entregas(df):
         progresso = entrega.get("progresso")
 
         linhas.append({
-            "Entrega": entrega.get("nome_da_entrega", ""),
-            "Ações estratégicas do programa/área": resolver_acoes(
-                            entrega.get("acoes_estrat_programa", [])
-                        ),
             "Programa/Área": entrega.get("programa_str", ""),
-            # "Projeto(s)": entrega.get("projetos_str", ""),
+            "Ações estratégicas do programa/área": resolver_acoes(
+                                        entrega.get("acoes_estrat_programa", [])
+                                    ),
+            "Entrega": entrega.get("nome_da_entrega", ""),
+            "Responsáveis": entrega.get("responsaveis", ""),
+            "Data de início": entrega.get("data_inicio_str", ""),
+            "Previsão de conclusão": entrega.get("previsao_da_conclusao_str", ""),
+            "Situação": entrega.get("situacao", ""),
             
-            # "Situação": entrega.get("situacao", ""),
-            # "Data de início": entrega.get("data_inicio_str", ""),
-            # "Previsão de conclusão": entrega.get("previsao_da_conclusao_str", ""),
-            # "Responsáveis": entrega.get("responsaveis", ""),
             # "Progresso (%)": progresso if pd.notna(progresso) else None,
             # "Nº de registros": len(lancamentos) if isinstance(lancamentos, list) else 0,
         })
@@ -415,7 +414,7 @@ def gerar_xlsx_entregas(df):
 
         from openpyxl.styles import Alignment, Font
 
-        larguras = [40, 50, 20]
+        larguras = [40, 50, 20, 30, 15, 15, 15]
         for i, largura in enumerate(larguras, start=1):
             planilha.column_dimensions[
                 planilha.cell(row=1, column=i).column_letter
