@@ -311,6 +311,8 @@ df_pessoas = pd.DataFrame(list(db["pessoas"].find()))
 if "tipo_projeto" not in df_projetos_ispn.columns:
     df_projetos_ispn["tipo_projeto"] = "normal"
 
+
+
 # Preencher valores vazios
 df_projetos_ispn["tipo_projeto"] = (
     df_projetos_ispn["tipo_projeto"]
@@ -492,13 +494,12 @@ def dialog_cadastrar_projeto():
             # Sigla
             sigla = col2.text_input("Sigla", value="")
 
-            # Status fixo
-            status = "Estratégico"
-
-            col3.text_input(
-                "Status",
-                value="Estratégico",
-                disabled=True
+            # Status
+            status = col3.selectbox(
+                "Situação",
+                options=OPCOES_SITUACAO_PROJETO,
+                index=None,
+                placeholder=""
             )
 
             # Nome do projeto
@@ -964,7 +965,7 @@ def dialog_cadastrar_projeto():
                     "codigo": codigo,
                     "sigla": sigla,
                     "nome_do_projeto": nome_do_projeto,
-                    "status": "Estratégico",
+                    "status": status,
                     "coordenador": coordenador_objid,
                     "programas": programas_objids,
                     "gestores": gestores_objids,
@@ -1182,15 +1183,22 @@ def dialog_editar_projeto():
             # Sigla
             sigla = col2.text_input("Sigla", value="")
 
-            # Status fixo
-            status = "Estratégico"
+            # Recupera a situação atual do projeto.
+            status_atual = projeto_info.get("status", "")
 
-            col3.text_input(
-                "Status",
-                value="Estratégico",
-                disabled=True
+            index_status = (
+                OPCOES_SITUACAO_PROJETO.index(status_atual)
+                if status_atual in OPCOES_SITUACAO_PROJETO
+                else None
             )
 
+            # Permite alterar a situação do projeto.
+            status = col3.selectbox(
+                "Situação",
+                options=OPCOES_SITUACAO_PROJETO,
+                index=index_status,
+                placeholder=""
+            )
             # Nome do projeto
             nome_do_projeto = st.text_input(
                 "Nome do projeto",
@@ -1954,20 +1962,53 @@ anos_disponiveis_fim = [str(ano) for ano in range(menor_ano_fim, maior_ano_fim +
 # Input de ano de fim
 ano_fim_selecionado = col5.selectbox("e", options=anos_disponiveis_fim, index=len(anos_disponiveis_fim) - 1, key="ano_fim")
 
+
+# Filtro do tipo de projeto.
+tipo_projeto_selecionado = st.radio(
+    "Tipo de projeto",
+    options=[
+        "Todos",
+        "Executado pelo ISPN",
+        "Projeto estratégico",
+        "Responsável financeiro"
+    ],
+    horizontal=True,
+    index=1,
+    key="tipo_projeto_filtro"
+)
+
+
 # Filtrando
 df_projetos_ispn_filtrado = df_projetos_ispn.copy()
 
-if doador_selecionado != "Todos":
-    df_projetos_ispn_filtrado = df_projetos_ispn_filtrado[df_projetos_ispn_filtrado['doador_nome'] == doador_selecionado]
 
-if programa_selecionado != "Todos":
+# Aplica o filtro de tipo de projeto.
+if tipo_projeto_selecionado != "Todos":
     df_projetos_ispn_filtrado = df_projetos_ispn_filtrado[
-        df_projetos_ispn_filtrado["programa_nome"].str.contains(programa_selecionado, na=False)
+        df_projetos_ispn_filtrado["tipo_projeto"] == tipo_projeto_selecionado
     ]
 
-if status_selecionado != "Todos":
-    df_projetos_ispn_filtrado = df_projetos_ispn_filtrado[df_projetos_ispn_filtrado['status'] == status_selecionado]
 
+# Aplica o filtro de doador.
+if doador_selecionado != "Todos":
+    df_projetos_ispn_filtrado = df_projetos_ispn_filtrado[
+        df_projetos_ispn_filtrado["doador_nome"] == doador_selecionado
+    ]
+
+# Aplica o filtro de programa.
+if programa_selecionado != "Todos":
+    df_projetos_ispn_filtrado = df_projetos_ispn_filtrado[
+        df_projetos_ispn_filtrado["programa_nome"].str.contains(
+            programa_selecionado,
+            na=False
+        )
+    ]
+
+# Aplica o filtro de situação.
+if status_selecionado != "Todos":
+    df_projetos_ispn_filtrado = df_projetos_ispn_filtrado[
+        df_projetos_ispn_filtrado["status"] == status_selecionado
+    ]
 
 # Filtro dos anos
 # Converter anos selecionados em datas reais (01/01 e 31/12)
@@ -1979,8 +2020,9 @@ data_fim_periodo = pd.to_datetime(f"{ano_fim_selecionado}-12-31")
 # ----------------------------------------------------------
 
 # Projetos estratégicos
+# Identifica os projetos estratégicos.
 mask_estrategicos = (
-    df_projetos_ispn_filtrado["tipo_projeto"] == "estrategico"
+    df_projetos_ispn_filtrado["tipo_projeto"] == "Projeto estratégico"
 )
 
 # Projetos normais dentro do intervalo
@@ -1997,6 +2039,12 @@ df_projetos_ispn_filtrado = df_projetos_ispn_filtrado[
 ]
 
 # Fim dos filtros -----------------------------------------------------------------------------
+
+
+
+
+
+
 
 # Contagem de projetos na interface -------------------------------
 st.write('')
@@ -2185,9 +2233,9 @@ with tab_projetos:
 
         projeto = projeto_info.iloc[0]
 
-        # Verifica se o projeto é estratégico
+        # Verifica se o projeto é estratégico.
         projeto_estrategico = (
-            projeto.get("tipo_projeto") == "estrategico"
+            projeto.get("tipo_projeto") == "Projeto estratégico"
         )
 
         # Sigla do projeto
