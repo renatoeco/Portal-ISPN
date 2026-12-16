@@ -975,21 +975,19 @@ def render_entregas():
                 break
 
 
-
-
-
-
-
-
     # ==================================================
     # COLUNA DIREITA — REGISTROS
     # ==================================================
 
     with col_registros:
 
-
-
         st.markdown("#### Registros de Entrega:")
+        
+        if filtro_anos_registro:
+            st.caption(
+                f":material/filter_alt: Mostrando somente registros de: "
+                f"**{', '.join(sorted(filtro_anos_registro))}**"
+            )
 
         # Nenhuma entrega selecionada
         # exibindo somente as orientações de seleção e botão de novo registro.
@@ -1251,7 +1249,7 @@ with col3:
 
 
 
-col1, col2, col3 = st.columns(3)
+col1, col2, col3, col4 = st.columns(4)
 
 # -------- Responsáveis --------
 
@@ -1274,9 +1272,29 @@ with col1:
         placeholder=""
     )
 
-# -------- Data de início --------
+# -------- Ano do registro --------
+
+anos_registro_opcoes = sorted(
+    {
+        str(lancamento.get("ano")).strip()
+        for lista in df_entregas["lancamentos_entregas"]
+        for lancamento in (lista if isinstance(lista, list) else [])
+        if isinstance(lancamento, dict) and lancamento.get("ano")
+    },
+    reverse=True
+)
 
 with col2:
+
+    filtro_anos_registro = st.multiselect(
+        "Ano do registro de entrega",
+        options=anos_registro_opcoes,
+        placeholder=""
+    )
+
+# -------- Data de início --------
+
+with col3:
 
     filtro_data_inicio = st.date_input(
         "Data de início a partir de",
@@ -1286,7 +1304,7 @@ with col2:
 
 # -------- Previsão de conclusão --------
 
-with col3:
+with col4:
 
     filtro_data_fim = st.date_input(
         "Previsão de conclusão até",
@@ -1367,14 +1385,33 @@ if filtro_data_fim:
         df_filtrado["previsao_da_conclusao"].notna() &
         (df_filtrado["previsao_da_conclusao"] <= pd.to_datetime(filtro_data_fim))
     ]
+    
+if filtro_anos_registro:
+
+    anos_selecionados = set(filtro_anos_registro)
+
+    # Cópia para não alterar df_entregas (usado no xlsx) nem gerar SettingWithCopyWarning.
+    df_filtrado = df_filtrado.copy()
+
+    # Mantém em cada entrega somente os registros dos anos selecionados.
+    df_filtrado["lancamentos_entregas"] = df_filtrado["lancamentos_entregas"].apply(
+        lambda lista: [
+            lancamento
+            for lancamento in (lista if isinstance(lista, list) else [])
+            if isinstance(lancamento, dict)
+            and str(lancamento.get("ano", "")).strip() in anos_selecionados
+        ]
+    )
+
+    # Remove as entregas sem registros nesses anos.
+    df_filtrado = df_filtrado[
+        df_filtrado["lancamentos_entregas"].apply(len) > 0
+    ]
 
 # DataFrame usado nas abas
 df_entregas_filtrado = df_filtrado.copy()
 
 st.write("")
-
-
-
 
 
 # Verifica se o usuário é visitante
