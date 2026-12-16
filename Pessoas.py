@@ -158,7 +158,7 @@ for pessoa in dados_pessoas:
         "Escolaridade": pessoa.get("escolaridade", ""),
         "E-mail": pessoa.get("e_mail", ""),
         "Telefone": pessoa.get("telefone", ""),
-        "Gênero": pessoa.get("gênero", ""),
+        "Identidade de gênero": pessoa.get("id_genero", ""),
         "Raça": pessoa.get("raca", ""),
         "Status": pessoa.get("status", ""),
         "Tipo Contratação": pessoa.get("tipo_contratacao", ""),
@@ -231,6 +231,16 @@ opcoes_cargos = [
     "Motorista", "Secretária(o)/Recepcionista", "Técnico de campo", "Técnico em informática"
 ]
 
+# Identidades de gênero
+opcoes_id_genero = [
+    "Mulher cisgênero",
+    "Mulher transgênero",
+    "Homem cisgênero",
+    "Homem transgênero",
+    "Travesti",
+    "Pessoa não-binária",
+    "Prefiro não responder"
+]
 
 def normalizar_cpf(cpf):
     """
@@ -296,7 +306,7 @@ def gerar_excel_colaboradores(dados_pessoas, id_para_nome_programa):
 
         registros.append({
             "nome_completo": pessoa.get("nome_completo", ""),
-            "gênero": pessoa.get("gênero", ""),
+            "Identidade de gênero": pessoa.get("id_genero", ""),
             "status": pessoa.get("status", ""),
             "cargo": pessoa.get("cargo", ""),
             "escolaridade": pessoa.get("escolaridade", ""),
@@ -706,18 +716,19 @@ def gerenciar_pessoas(pessoa_id=None):
 
 
                     # -----------------------------------------------------------------
-                    # Gênero, Raça e Data de Nascimento
+                    # Identidade de gênero, raça e data de nascimento
                     # -----------------------------------------------------------------
-                    
+
                     cols = st.columns(3)
 
-                    lista_generos = ["", "Masculino", "Feminino", "Não binário", "Outro"]
+                    lista_id_generos = [""] + opcoes_id_genero
 
-                    genero = cols[0].selectbox(
-                        "Gênero:",
-                        lista_generos,
-                        index=lista_generos.index(pessoa.get("gênero")) if pessoa.get("gênero") in lista_generos else 0,
-                        key=f"editar_genero_{pessoa_id}"
+                    id_genero = cols[0].selectbox(
+                        "Identidade de gênero:",
+                        lista_id_generos,
+                        index=lista_id_generos.index(pessoa.get("id_genero"))
+                        if pessoa.get("id_genero") in lista_id_generos else 0,
+                        key=f"editar_id_genero_{pessoa_id}"
                     )
 
                     lista_raca = ["", "Amarelo", "Branco", "Índigena", "Pardo", "Preto"]
@@ -1088,7 +1099,7 @@ def gerenciar_pessoas(pessoa_id=None):
                             "data_nascimento": data_nascimento.strftime("%d/%m/%Y") if data_nascimento else None,
                             "telefone": telefone,
                             "e_mail": email,
-                            "gênero": genero,
+                            "id_genero": id_genero,
                             "raca": raca,
                             "escolaridade": escolaridade,
                             "programa_area": programa_area,
@@ -2059,7 +2070,12 @@ def gerenciar_pessoas(pessoa_id=None):
             # -------------------------------------------------
             cols = st.columns(3)
 
-            genero = cols[0].selectbox("Gênero:", ["Masculino", "Feminino", "Não binário", "Outro"], index=None, placeholder="")
+            id_genero = cols[0].selectbox(
+                "Identidade de gênero:",
+                opcoes_id_genero,
+                index=None,
+                placeholder=""
+            )
 
             raca = cols[1].selectbox("Raça:", ["Amarelo", "Branco", "Índigena", "Pardo", "Preto"], index=None, placeholder="")
 
@@ -2382,7 +2398,7 @@ def gerenciar_pessoas(pessoa_id=None):
                         "RG": rg,
                         "telefone": telefone,
                         "data_nascimento": data_nascimento.strftime("%d/%m/%Y") if data_nascimento else None,
-                        "gênero": genero,
+                        "id_genero": id_genero,
                         "raca": raca,
                         "escolaridade": escolaridade,
                         "senha": "",
@@ -2768,7 +2784,7 @@ with aba_pessoas:
     # remove colunas indesejadas SOMENTE no dataframe de exibição
     colunas_remover = [
         "Status",
-        "Gênero",
+        "Identidade de gênero",
         "Escolaridade",
         "Raça",
         "Tipo Contratação",
@@ -3124,35 +3140,47 @@ with aba_pessoas:
         # config={'staticPlot': True}
     )
 
-    # Gráfico de pessoas por Gênero ------------------------------------------------
+    # Gráfico de pessoas por Identidade de Gênero --------------------------------------------
 
-    # define cores com transparência
+    # Define cores com transparência
     cores = {
-        'Masculino': 'rgba(76, 120, 168, 0.5)',       # azul 50%
-        'Feminino': 'rgba(255, 0, 0, 0.3)',           # vermelho 30%
-        'Não binário': 'rgba(255, 255, 0, 0.5)',      # amarelo 50%
-        'Outro': 'rgba(128, 128, 128, 1)'             # cinza opaco
+        'Mulher cisgênero': 'rgba(230, 57, 70, 0.5)',
+        'Mulher transgênero': 'rgba(247, 127, 190, 0.5)',
+        'Homem cisgênero': 'rgba(69, 123, 157, 0.5)',
+        'Homem transgênero': 'rgba(72, 149, 239, 0.5)',
+        'Travesti': 'rgba(155, 89, 182, 0.5)',
+        'Pessoa não-binária': 'rgba(244, 162, 97, 0.5)',
+        'Prefiro não responder': 'rgba(128, 128, 128, 0.5)'
     }
+
+    # Agrupa os registros sem identidade de gênero em uma única categoria
+    df_pessoas_filtrado["Identidade de gênero"] = (
+        df_pessoas_filtrado["Identidade de gênero"]
+        .fillna("")
+        .astype(str)
+        .str.strip()
+        .replace("", "Não informado")
+    )
 
     fig = px.pie(
         df_pessoas_filtrado,
-        names='Gênero',
-        title='Pessoas por Gênero',
-        color='Gênero',
+        names='Identidade de gênero',
+        title='Pessoas por Identidade de Gênero',
+        color='Identidade de gênero',
         color_discrete_map=cores
     )
 
-    # adiciona valores dentro das fatias e arredonda para inteiro
+    # Adiciona valores dentro das fatias e arredonda para inteiro
     fig.update_traces(
         textposition='inside',
         textinfo='percent+label',
-        texttemplate='%{percent:.0%} %{label}'  # percent arredondado para inteiro
+        texttemplate='%{percent:.0%} %{label}'
     )
 
-    # remove legenda
+    # Remove legenda
     fig.update_layout(showlegend=False)
 
-    # desativa interação
+    # Desativa interação
     col1.plotly_chart(
         fig,
         config={'staticPlot': False}
