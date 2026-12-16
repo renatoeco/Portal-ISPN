@@ -1252,10 +1252,25 @@ def mostrar_detalhes_entrega(entrega_id):
         for p in db["projetos_ispn"].find()
     }
 
-    mapa_acoes = {
-        str(a["_id"]): a
-        for a in db["acoes_estrategicas"].find()
-    }
+    # Ações estratégicas ficam dentro de programas_areas.acoes_estrategicas
+    mapa_acoes = {}
+
+    for programa in db["programas_areas"].find(
+        {"acoes_estrategicas": {"$exists": True}},
+        {"nome_programa_area": 1, "acoes_estrategicas": 1}
+    ):
+
+        nome_programa = programa.get("nome_programa_area", "")
+
+        for acao in programa.get("acoes_estrategicas", []) or []:
+
+            if not isinstance(acao, dict) or not acao.get("_id"):
+                continue
+
+            mapa_acoes[str(acao["_id"])] = {
+                "acao_estrategica": acao.get("acao_estrategica", ""),
+                "programa": nome_programa
+            }
 
     # --------------------------------------------------
     # Dados principais da entrega
@@ -1393,18 +1408,17 @@ def mostrar_detalhes_entrega(entrega_id):
             str(acao_id)
         )
 
-        if acao:
+        if not acao:
+            continue
 
-            nome_acao = (
-                acao.get("nome")
-                or acao.get("nome_acao")
-                or acao.get("descricao")
-                or str(acao_id)
-            )
+        nome_acao = acao["acao_estrategica"] or str(acao_id)
 
-            nomes_acoes.append(
-                nome_acao
-            )
+        if acao["programa"]:
+            nome_acao = f"{nome_acao}"
+
+        nomes_acoes.append(
+            nome_acao
+        )
 
     # --------------------------------------------------
     # Apresentação
