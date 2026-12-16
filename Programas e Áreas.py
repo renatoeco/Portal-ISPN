@@ -2386,19 +2386,31 @@ def gerenciar_pessoas(pessoa_sel):
                     email = cols[3].text_input("E-mail:", value=pessoa.get("e_mail", ""), key=f"editar_email_{pessoa_id}")
 
 
+
                     # -----------------------------------------------------------------
-                    # Gênero, Raça e Data de Nascimento
+                    # Identidade de gênero, raça e data de nascimento
                     # -----------------------------------------------------------------
-                    
+
                     cols = st.columns(3)
 
-                    lista_generos = ["", "Masculino", "Feminino", "Não binário", "Outro"]
+                    opcoes_id_genero = [
+                        "Mulher cisgênero",
+                        "Mulher transgênero",
+                        "Homem cisgênero",
+                        "Homem transgênero",
+                        "Travesti",
+                        "Pessoa não-binária",
+                        "Prefiro não responder"
+                    ]
 
-                    genero = cols[0].selectbox(
-                        "Gênero:",
-                        lista_generos,
-                        index=lista_generos.index(pessoa.get("gênero")) if pessoa.get("gênero") in lista_generos else 0,
-                        key=f"editar_genero_{pessoa_id}"
+                    lista_id_generos = [""] + opcoes_id_genero
+
+                    id_genero = cols[0].selectbox(
+                        "Identidade de gênero:",
+                        lista_id_generos,
+                        index=lista_id_generos.index(pessoa.get("id_genero"))
+                        if pessoa.get("id_genero") in lista_id_generos else 0,
+                        key=f"editar_id_genero_{pessoa_id}"
                     )
 
                     lista_raca = ["", "Amarelo", "Branco", "Índigena", "Pardo", "Preto"]
@@ -2409,6 +2421,7 @@ def gerenciar_pessoas(pessoa_sel):
                         index=lista_raca.index(pessoa.get("raca")) if pessoa.get("raca") in lista_raca else 0,
                         key=f"editar_raca_{pessoa_id}"
                     )
+
                     
                     data_nascimento_str = pessoa.get("data_nascimento", "")
                     if data_nascimento_str:
@@ -2715,7 +2728,7 @@ def gerenciar_pessoas(pessoa_sel):
                             "data_nascimento": data_nascimento.strftime("%d/%m/%Y") if data_nascimento else None,
                             "telefone": telefone,
                             "e_mail": email,
-                            "gênero": genero,
+                            "id_genero": id_genero,
                             "raca": raca,
                             "escolaridade": escolaridade,
                             "programa_area": programa_area,
@@ -3338,18 +3351,24 @@ for doc in dados_programas:
         nome_coordenador = colaborador_id_para_nome.get(str(coordenador_id)) or ""
         nomes_coordenadores.add(nome_coordenador)
 
-        genero_coordenador = "Não informado"
+
+        id_genero_coordenador = "Não informado"
+
         for colab_doc in colaboradores_raw:
             if str(colab_doc.get("_id")) == str(coordenador_id):
-                genero_coordenador = colab_doc.get("gênero", "Não informado")
+                id_genero_coordenador = colab_doc.get(
+                    "id_genero",
+                    "Não informado"
+                )
                 break
 
         lista_programas.append({
             "titulo": programa.get("nome_programa_area", "Sem título"),
             "coordenador": nome_coordenador,
-            "genero_coordenador": genero_coordenador,
+            "id_genero_coordenador": id_genero_coordenador,
             "id": str(programa.get("_id", ""))
         })
+
 
 # Remove "Anterior aos programas"
 lista_programas = [item for item in lista_programas if item["titulo"] != "Anterior aos programas"]
@@ -3375,7 +3394,7 @@ for colab_doc in colaboradores_raw:
         continue
 
     nome = colab_doc.get("nome_completo", "Desconhecido")
-    genero = colab_doc.get("gênero", "Não informado")
+    id_genero = colab_doc.get("id_genero", "Não informado")
     cargo = colab_doc.get("cargo", "Não informado")
 
     programa_area_ids = colab_doc.get("programa_area", [])
@@ -3461,7 +3480,7 @@ for colab_doc in colaboradores_raw:
 
     lista_equipe.append({
         "Nome": nome,
-        "Gênero": genero,
+        "Identidade de gênero": id_genero,
         "Cargo": cargo,
         "Programa": programa_area,
         "Projeto": projeto_str,
@@ -3479,15 +3498,15 @@ df_equipe_exibir = df_equipe.copy()
 
 if set(st.session_state.get("tipo_usuario", [])) & {"admin", "coordenador(a)", "gestao_pessoas"}:
 
-    # Dataframe completo    
+    # Dataframe completo
     df_equipe_exibir = df_equipe[
-        ["Nome", "Gênero", "Cargo", "Projeto", "Início do contrato", "Fim do contrato"]
+        ["Nome", "Identidade de gênero", "Cargo", "Projeto", "Início do contrato", "Fim do contrato"]
     ].copy()
 
 else:
     # Dataframe sem datas de contrato
     df_equipe_exibir = df_equipe[
-        ["Nome", "Gênero", "Cargo", "Projeto"]
+        ["Nome", "Identidade de gênero", "Cargo", "Projeto"]
     ].copy()
 
 
@@ -3527,16 +3546,28 @@ for i, aba in enumerate(abas):
             df_equipe_exibir_filtrado = df_equipe_exibir.loc[df_equipe_filtrado.index].copy()
             df_equipe_exibir_filtrado.index = range(1, len(df_equipe_exibir_filtrado) + 1)
 
-            # Prepara genero e prefixo só pra pronomes de tratamento na tela
+
+            # Define o tratamento do coordenador conforme a identidade de gênero.
             if not programa["coordenador"]:
                 prefixo = ""
             else:
-                genero = programa['genero_coordenador']
+                id_genero = programa["id_genero_coordenador"]
+
                 prefixo = (
-                    "Coordenador" if genero == "Masculino"
-                    else "Coordenadora" if genero == "Feminino"
+                    "Coordenadora"
+                    if id_genero in [
+                        "Mulher cisgênero",
+                        "Mulher transgênero",
+                        "Travesti"
+                    ]
+                    else "Coordenador"
+                    if id_genero in [
+                        "Homem cisgênero",
+                        "Homem transgênero"
+                    ]
                     else "Coordenador(a)"
                 )
+
 
             st.write("")
 
@@ -3638,26 +3669,43 @@ for i, aba in enumerate(abas):
 
                 with col2:
 
-                    # Gráfico de pizza por gênero
+
+                    # Gráfico de pizza por identidade de gênero
+
                     cores = {
-                        "Masculino": "#ADD8E6",    # azul claro
-                        "Feminino": "#FFC0CB",     # rosa claro
-                        "Não binário": "#C6F4D6",  # verde claro
-                        "Outro": "#F5F5DC",        # bege claro
+                        "Mulher cisgênero": "#E63946",
+                        "Mulher transgênero": "#F77FBE",
+                        "Homem cisgênero": "#457B9D",
+                        "Homem transgênero": "#4895EF",
+                        "Travesti": "#9B59B6",
+                        "Pessoa não-binária": "#F4A261",
+                        "Prefiro não responder": "#808080",
+                        "Não informado": "#D3D3D3"
                     }
 
+                    # Agrupa os registros sem identidade de gênero em uma única categoria.
+                    df_grafico = df_equipe_exibir_filtrado.copy()
+
+                    df_grafico["Identidade de gênero"] = (
+                        df_grafico["Identidade de gênero"]
+                        .fillna("")
+                        .astype(str)
+                        .str.strip()
+                        .replace("", "Não informado")
+                    )
+
                     fig = px.pie(
-                        df_equipe_exibir_filtrado,
-                        names='Gênero',
-                        values=None,        # opcional, pode usar contagem automática
-                        color='Gênero',     # <-- necessário para que color_discrete_map funcione
+                        df_grafico,
+                        names="Identidade de gênero",
+                        values=None,
+                        color="Identidade de gênero",
                         color_discrete_map=cores,
-                        # diminuir o tamanho do gráfico
                         width=250,
                         height=250
                     )
 
-                    st.plotly_chart(fig, key=f"pizza_genero_{i}")
+                    st.plotly_chart(fig, key=f"pizza_id_genero_{i}")
+
 
 
                 # Tabela de colaboradores
