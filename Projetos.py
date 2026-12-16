@@ -37,12 +37,17 @@ moedas = {
     "euro": "€"
 }
 
-# Opções fixas do campo Situação (status) dos projetos 
+# Opções fixas dos campos de classificação dos projetos
 OPCOES_SITUACAO_PROJETO = [
     "Em andamento",
-    "Responsável financeiro",
     "Finalizado",
     "Cancelado",
+]
+
+OPCOES_TIPO_PROJETO = [
+    "Executado pelo ISPN",
+    "Projeto estratégico",
+    "Responsável financeiro",
 ]
 
 # Lista de nomes legíveis na ordem definida
@@ -450,17 +455,20 @@ def dialog_cadastrar_projeto():
 
 
     # =========================================================
-    # PROJETO ESTRATÉGICO
+    # TIPO DE PROJETO
     # =========================================================
 
     st.write("")
 
-    col1, col2 = st.columns([5, 1])
-
-    projeto_estrategico = col2.toggle(
-        "Projeto estratégico",
-        value=False
+    tipo_projeto = st.radio(
+        "Tipo de projeto",
+        options=OPCOES_TIPO_PROJETO,
+        horizontal=True,
+        index=0
     )
+
+    projeto_estrategico = tipo_projeto == "Projeto estratégico"
+    projeto_responsavel_financeiro = tipo_projeto == "Responsável financeiro"
 
     st.write("")
 
@@ -635,14 +643,19 @@ def dialog_cadastrar_projeto():
                 index=0
             )
 
-            gestores = st.multiselect(
-                "Gestores(as) do projeto",
-                options=pessoas_options,
-                format_func=lambda x: df_pessoas_ativas
-                    .loc[df_pessoas_ativas["_id"].astype(str) == x, "nome_completo"]
-                    .values[0],
-                placeholder=""
-            )
+            # Gestores do projeto: aplicável somente aos projetos executados pelo ISPN.
+            gestores = []
+
+            if tipo_projeto == "Executado pelo ISPN":
+
+                gestores = st.multiselect(
+                    "Gestores(as) do projeto",
+                    options=pessoas_options,
+                    format_func=lambda x: df_pessoas_ativas
+                        .loc[df_pessoas_ativas["_id"].astype(str) == x, "nome_completo"]
+                        .values[0],
+                    placeholder=""
+                )
 
 
             # -----------------------------------
@@ -690,38 +703,45 @@ def dialog_cadastrar_projeto():
                 format="%.2f"
             )
 
-            # --- Contrapartida ---
-            contrapartida = col3.number_input(
-                "Contrapartida",
-                value=0.00,
-                step=0.01,
-                min_value=0.0,
-                format="%.2f"
-            )
+            # Contrapartida: aplicável somente aos projetos executados pelo ISPN.
+            contrapartida = 0.0
+
+            if tipo_projeto == "Executado pelo ISPN":
+
+                contrapartida = col3.number_input(
+                    "Contrapartida",
+                    value=0.00,
+                    step=0.01,
+                    min_value=0.0,
+                    format="%.2f"
+                )
             
-            # -----------------------------------
-            # ORÇAMENTO POR ANO
-            # -----------------------------------
-
-            anos_projeto = gerar_anos_intervalo(data_inicio, data_fim)
-
+            # Orçamento por ano: aplicável somente aos projetos executados pelo ISPN.
             orcamento_por_ano = {}
 
-            if anos_projeto:
-                cols = st.columns(len(anos_projeto))
+            if tipo_projeto == "Executado pelo ISPN":
 
-                for i, ano in enumerate(anos_projeto):
-                    valor_ano = cols[i].number_input(
-                        f"Orçamento de {ano}",
-                        min_value=0.0,
-                        value=0.0,
-                        step=0.01,
-                        format="%.2f",
-                        key=f"orcamento_{ano}"
-                    )
-                    orcamento_por_ano[str(ano)] = valor_ano
-            else:
-                st.warning("Defina as datas para lançar o orçamento por ano.")
+                anos_projeto = gerar_anos_intervalo(data_inicio, data_fim)
+
+                if anos_projeto:
+
+                    cols = st.columns(len(anos_projeto))
+
+                    for i, ano in enumerate(anos_projeto):
+
+                        valor_ano = cols[i].number_input(
+                            f"Orçamento de {ano}",
+                            min_value=0.0,
+                            value=0.0,
+                            step=0.01,
+                            format="%.2f",
+                            key=f"orcamento_{ano}"
+                        )
+
+                        orcamento_por_ano[str(ano)] = valor_ano
+
+                else:
+                    st.warning("Defina as datas para lançar o orçamento por ano.")
             
             st.divider()
             
@@ -940,7 +960,7 @@ def dialog_cadastrar_projeto():
 
                 doc = {
                     "_id": projeto_id,
-                    "tipo_projeto": "estrategico",
+                    "tipo_projeto": tipo_projeto,
                     "codigo": codigo,
                     "sigla": sigla,
                     "nome_do_projeto": nome_do_projeto,
@@ -995,46 +1015,52 @@ def dialog_cadastrar_projeto():
 
                 # ----------------------------------------------------------
 
-                # --- Montar documento ---
+                # Monta os dados gerais do projeto.
                 doc = {
                     "_id": projeto_id,
+                    "tipo_projeto": tipo_projeto,
                     "codigo": codigo,
                     "sigla": sigla,
                     "nome_do_projeto": nome_do_projeto,
                     "status": status,
                     "moeda": moeda,
                     "valor": float_to_br(valor),
-                    "valor_contrapartida": float_to_br(contrapartida),
                     "coordenador": coordenador_objid,
                     "doador": doador_objid if doador else None,
                     "programas": programas_objids,
-                    "gestores": gestores_objids,
                     "data_inicio_contrato": (
                         data_inicio.strftime("%d/%m/%Y")
                         if data_inicio else None
                     ),
-
                     "data_fim_contrato": (
                         data_fim.strftime("%d/%m/%Y")
                         if data_fim else None
                     ),
                     "objetivo_geral": objetivo_geral,
                     "resumo_projeto": resumo_projeto,
-                    "regioes_atuacao": regioes_atuacao,  
+                    "regioes_atuacao": regioes_atuacao,
                     "observacoes_regioes": observacoes_regioes,
-                    "orcamento_por_ano": {
-                        ano: float_to_br(v)
-                        for ano, v in orcamento_por_ano.items()
-                        if v > 0
-                    },
                     "adaptacao": adaptacao,
                     "mitigacao": mitigacao,
                 }
 
+                # Inclui os campos complementares somente para projetos executados pelo ISPN.
+                if tipo_projeto == "Executado pelo ISPN":
+
+                    doc.update({
+                        "valor_contrapartida": float_to_br(contrapartida),
+                        "gestores": gestores_objids,
+                        "orcamento_por_ano": {
+                            ano: float_to_br(v)
+                            for ano, v in orcamento_por_ano.items()
+                            if v > 0
+                        },
+                    })
+
                 # --- Inserir no MongoDB ---
                 projetos_ispn.insert_one(doc)
                 st.success("Projeto cadastrado com sucesso!", icon=":material/check:")
-                time.sleep(2)
+                time.sleep(3)
                 st.rerun()
 
 
@@ -1114,10 +1140,15 @@ def dialog_editar_projeto():
 
     projeto_info = df_projetos_ispn[df_projetos_ispn["sigla"] == projeto_selecionado].iloc[0]
 
-    tipo_projeto = projeto_info.get("tipo_projeto", "normal")
+    # Identifica o tipo de projeto cadastrado.
+    tipo_projeto = projeto_info.get("tipo_projeto", "Executado pelo ISPN")
 
     projeto_estrategico = (
-        tipo_projeto == "estrategico"
+        tipo_projeto == "Projeto estratégico"
+    )
+
+    projeto_responsavel_financeiro = (
+        tipo_projeto == "Responsável financeiro"
     )
 
     orcamento_existente = projeto_info.get("orcamento_por_ano", {})
@@ -1135,100 +1166,24 @@ def dialog_editar_projeto():
 
     with st.form("form_editar_projeto", border=False):
 
-        # ======================================================
-        # FORMULÁRIO DE PROJETO ESTRATÉGICO
-        # ======================================================
+
+
+        # =========================================================
+        # FORMULÁRIO REDUZIDO - PROJETO ESTRATÉGICO
+        # =========================================================
 
         if projeto_estrategico:
 
-            st.subheader("Dados do projeto")
-            st.write("")
-
-            # -----------------------------------
-            # Pessoas ativas
-            # -----------------------------------
-
-            df_pessoas_ativas = df_pessoas[
-                df_pessoas["status"] == "ativo"
-            ].copy()
-
-            pessoas_ativas_options = df_pessoas_ativas["_id"].astype(str).tolist()
-
-            pessoas_options = (
-                df_pessoas_ativas["_id"]
-                .astype(str)
-                .tolist()
-            )
-
-            coordenador_atual = (
-                str(projeto_info.get("coordenador"))
-                if projeto_info.get("coordenador")
-                else ""
-            )
-
-            coordenador_options = [""] + pessoas_options
-
-            if (
-                coordenador_atual and
-                coordenador_atual not in coordenador_options
-            ):
-                coordenador_options.append(
-                    coordenador_atual
-                )
-
-            # -----------------------------------
-            # Programas
-            # -----------------------------------
-
-            mapa_programa_str = {
-                str(k): v
-                for k, v in mapa_programa.items()
-            }
-
-            programa_options = list(
-                mapa_programa_str.keys()
-            )
-
-            programas_atuais = projeto_info.get(
-                "programas",
-                []
-            )
-
-            if not isinstance(programas_atuais, list):
-                programas_atuais = []
-
-            programas_atuais = [
-                str(p)
-                for p in programas_atuais
-            ]
-
-            # -----------------------------------
-            # Gestores atuais (normalização segura)
-            # -----------------------------------
-            gestores_raw = projeto_info.get("gestores", [])
-
-            if not isinstance(gestores_raw, list):
-                gestores_raw = []
-
-            gestores_atuais = [str(g) for g in gestores_raw if g]
-            
-            gestores_options = pessoas_ativas_options.copy()
-
-            for g in gestores_atuais:
-                if g not in gestores_options:
-                    gestores_options.append(g)
-
             col1, col2, col3 = st.columns(3)
 
-            codigo = col1.text_input(
-                "Código",
-                value=projeto_info.get("codigo", "")
-            )
+            # Código
+            codigo = col1.text_input("Código", value="")
 
-            sigla = col2.text_input(
-                "Sigla",
-                value=projeto_info.get("sigla", "")
-            )
+            # Sigla
+            sigla = col2.text_input("Sigla", value="")
+
+            # Status fixo
+            status = "Estratégico"
 
             col3.text_input(
                 "Status",
@@ -1236,95 +1191,84 @@ def dialog_editar_projeto():
                 disabled=True
             )
 
+            # Nome do projeto
             nome_do_projeto = st.text_input(
                 "Nome do projeto",
-                value=projeto_info.get("nome_do_projeto", "")
+                value=""
             )
 
             col1, col2, col3 = st.columns(3)
 
+            # Pessoas ativas
+            df_pessoas_ativas = df_pessoas[
+                df_pessoas["status"] == "ativo"
+            ].copy()
+
+            pessoas_options = (
+                df_pessoas_ativas["_id"]
+                .astype(str)
+                .tolist()
+            )
+
+            # Programa / Área
+            programa_options = [""] + list(mapa_programa.keys())
+
             programas_selecionados = col1.multiselect(
                 "Programa / Área",
                 options=programa_options,
-                default=programas_atuais,
                 format_func=lambda x:
-                    mapa_programa_str[x],
+                    "" if x == "" else mapa_programa[x],
                 placeholder=""
             )
+
+            coordenador_options = [""] + pessoas_options
 
             coordenador = col2.selectbox(
                 "Coordenador(a)",
                 options=coordenador_options,
-                index=(
-                    coordenador_options.index(coordenador_atual)
-                    if coordenador_atual in coordenador_options
-                    else 0
-                ),
                 format_func=lambda x:
                     "" if x == "" else
-                    df_pessoas.loc[
-                        df_pessoas["_id"].astype(str) == x,
+                    df_pessoas_ativas.loc[
+                        df_pessoas_ativas["_id"].astype(str) == x,
                         "nome_completo"
-                    ].values[0]
+                    ].values[0],
+                index=0
             )
 
             gestores = col3.multiselect(
                 "Gestores(as) do projeto",
-                options=gestores_options,
-                default=gestores_atuais,
-                format_func=lambda x: df_pessoas
-                    .loc[df_pessoas["_id"].astype(str) == x, "nome_completo"]
+                options=pessoas_options,
+                format_func=lambda x: df_pessoas_ativas
+                    .loc[
+                        df_pessoas_ativas["_id"].astype(str) == x,
+                        "nome_completo"
+                    ]
                     .values[0],
                 placeholder=""
             )
 
-            st.write("")
+            # Campos não utilizados no estratégico
+            contrapartida = 0
+            doador = None
+            regioes_atuacao = []
+            orcamento_por_ano = {}
+            data_inicio = None
+            data_fim = None
 
-            submit = st.form_submit_button(
-                "Salvar",
-                icon=":material/save:",
-                type="primary",
-                width=200
-            )
 
-            if submit:
-
-                coordenador_objid = (
-                    bson.ObjectId(coordenador)
-                    if coordenador else None
-                )
-
-                programas_objids = [
-                    bson.ObjectId(p)
-                    for p in programas_selecionados
-                ] if programas_selecionados else []
-
-                gestores_objids = [bson.ObjectId(g) for g in gestores] if gestores else []
-
-                update_doc = {
-                    "codigo": codigo,
-                    "sigla": sigla,
-                    "nome_do_projeto": nome_do_projeto,
-                    "status": "Estratégico",
-                    "tipo_projeto": "estrategico",
-                    "coordenador": coordenador_objid,
-                    "programas": programas_objids,
-                    "gestores": gestores_objids,
-                }
-
-                projetos_ispn.update_one(
-                    {"_id": projeto_info["_id"]},
-                    {"$set": update_doc}
-                )
-
-                st.success(
-                    "Projeto estratégico atualizado com sucesso!"
-                )
-
-                time.sleep(2)
-                st.rerun()
+        # =========================================================
+        # FORMULÁRIO COMPLETO
+        # =========================================================
 
         else:
+
+            # Inicializa os campos que podem não ser apresentados.
+            gestores = []
+            contrapartida = 0
+            orcamento_por_ano = {}
+
+
+
         
             #######################################################################
             # DADOS DO PROJETO
@@ -1464,30 +1408,42 @@ def dialog_editar_projeto():
             )
             
             # -----------------------------------
-            # Gestores atuais (normalização segura)
+            # Gestores do projeto
             # -----------------------------------
-            gestores_raw = projeto_info.get("gestores", [])
 
-            if not isinstance(gestores_raw, list):
-                gestores_raw = []
+            gestores = []
 
-            gestores_atuais = [str(g) for g in gestores_raw if g]
-            
-            gestores_options = pessoas_ativas_options.copy()
+            # Exibe gestores somente para projetos executados pelo ISPN e estratégicos.
+            if tipo_projeto in (
+                "Executado pelo ISPN",
+                "Projeto estratégico"
+            ):
 
-            for g in gestores_atuais:
-                if g not in gestores_options:
-                    gestores_options.append(g)
-                    
-            gestores = st.multiselect(
-                "Gestores(as) do projeto",
-                options=gestores_options,
-                default=gestores_atuais,
-                format_func=lambda x: df_pessoas
-                    .loc[df_pessoas["_id"].astype(str) == x, "nome_completo"]
-                    .values[0],
-                placeholder=""
-            )
+                gestores_raw = projeto_info.get("gestores", [])
+
+                if not isinstance(gestores_raw, list):
+                    gestores_raw = []
+
+                gestores_atuais = [str(g) for g in gestores_raw if g]
+
+                gestores_options = pessoas_ativas_options.copy()
+
+                for g in gestores_atuais:
+                    if g not in gestores_options:
+                        gestores_options.append(g)
+
+                gestores = st.multiselect(
+                    "Gestores(as) do projeto",
+                    options=gestores_options,
+                    default=gestores_atuais,
+                    format_func=lambda x: df_pessoas
+                        .loc[
+                            df_pessoas["_id"].astype(str) == x,
+                            "nome_completo"
+                        ]
+                        .values[0],
+                    placeholder=""
+                )
 
             # -----------------------------------
             # Objetivo geral
@@ -1544,38 +1500,57 @@ def dialog_editar_projeto():
                 format="%.2f"
             )
 
-            # Contrapartida
-            contrapartida_atual = br_to_float(
-                projeto_info.get("valor_contrapartida", "0")
-            )
+            # Contrapartida: aplicável somente aos projetos executados pelo ISPN.
+            contrapartida = 0
 
-            contrapartida = col3.number_input(
-                "Contrapartida",
-                value=contrapartida_atual,
-                step=0.01,
-                min_value=0.0,
-                format="%.2f"
-            )
-            anos_projeto = gerar_anos_intervalo(data_inicio, data_fim)
+            if tipo_projeto == "Executado pelo ISPN":
 
+                contrapartida_atual = br_to_float(
+                    projeto_info.get("valor_contrapartida", "0")
+                )
+
+                contrapartida = col3.number_input(
+                    "Contrapartida",
+                    value=contrapartida_atual,
+                    step=0.01,
+                    min_value=0.0,
+                    format="%.2f"
+                )
+
+
+            # Orçamento por ano: aplicável somente aos projetos executados pelo ISPN.
             orcamento_por_ano = {}
 
-            if anos_projeto:
-                cols = st.columns(len(anos_projeto))
+            if tipo_projeto == "Executado pelo ISPN":
 
-                for i, ano in enumerate(anos_projeto):
-                    valor_inicial = br_to_float(orcamento_existente.get(str(ano), "0"))
+                anos_projeto = gerar_anos_intervalo(data_inicio, data_fim)
 
-                    valor_ano = cols[i].number_input(
-                        f"Orçamento de {ano}",
-                        min_value=0.0,
-                        value=valor_inicial,
-                        step=0.01,
-                        format="%.2f",
-                        key=f"edit_orcamento_{ano}"
-                    )
+                if anos_projeto:
 
-                    orcamento_por_ano[str(ano)] = valor_ano
+                    cols = st.columns(len(anos_projeto))
+
+                    for i, ano in enumerate(anos_projeto):
+
+                        valor_existente = br_to_float(
+                            orcamento_existente.get(str(ano), "0")
+                        )
+
+                        valor_ano = cols[i].number_input(
+                            f"Orçamento de {ano}",
+                            min_value=0.0,
+                            value=valor_existente,
+                            step=0.01,
+                            format="%.2f",
+                            key=f"orcamento_{ano}"
+                        )
+
+                        orcamento_por_ano[str(ano)] = valor_ano
+
+                else:
+                    st.warning("Defina as datas para lançar o orçamento por ano.")
+
+
+
 
             ######################################################################
             # REGIÕES DE ATUAÇÃO
@@ -1840,18 +1815,17 @@ def dialog_editar_projeto():
                             if codigo_atuacao:
                                 regioes_atuacao.append({"tipo": tipo, "codigo": codigo_atuacao})
 
-                    # Agora salva no MongoDB
+                    # Prepara os dados gerais para atualização do projeto.
                     update_doc = {
                         "codigo": codigo,
                         "sigla": sigla,
                         "nome_do_projeto": nome_do_projeto,
+                        "tipo_projeto": tipo_projeto,
                         "moeda": moeda,
                         "valor": float_to_br(valor),
-                        "valor_contrapartida": float_to_br(contrapartida),
                         "coordenador": coordenador_objid,
                         "doador": doador_objid,
                         "programas": programas_objids,
-                        "gestores": gestores_objids,
                         "status": status,
                         "data_inicio_contrato": data_inicio.strftime("%d/%m/%Y"),
                         "data_fim_contrato": data_fim.strftime("%d/%m/%Y"),
@@ -1859,19 +1833,248 @@ def dialog_editar_projeto():
                         "resumo_projeto": resumo_projeto,
                         "regioes_atuacao": regioes_atuacao,
                         "observacoes_regioes": observacoes_regioes,
-                        "orcamento_por_ano": {
-                            ano: float_to_br(v)
-                            for ano, v in orcamento_por_ano.items()
-                            if v > 0
-                        },
                         "adaptacao": adaptacao,
                         "mitigacao": mitigacao,
                     }
+
+                    # Salva os gestores para projetos executados pelo ISPN e estratégicos.
+                    if tipo_projeto in (
+                        "Executado pelo ISPN",
+                        "Projeto estratégico"
+                    ):
+                        update_doc["gestores"] = gestores_objids
+
+                    # Salva os campos financeiros complementares somente para projetos executados pelo ISPN.
+                    if tipo_projeto == "Executado pelo ISPN":
+
+                        update_doc.update({
+                            "valor_contrapartida": float_to_br(contrapartida),
+                            "orcamento_por_ano": {
+                                ano: float_to_br(v)
+                                for ano, v in orcamento_por_ano.items()
+                                if v > 0
+                            },
+                        })
 
                     projetos_ispn.update_one({"_id": projeto_info["_id"]}, {"$set": update_doc})
                     st.success("Projeto atualizado com sucesso!", icon=":material/check:")
                     time.sleep(2)
                     st.rerun()
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+        # # ======================================================
+        # # FORMULÁRIO DE PROJETO ESTRATÉGICO
+        # # ======================================================
+
+        # if projeto_estrategico:
+
+        #     st.subheader("Dados do projeto")
+        #     st.write("")
+
+        #     # -----------------------------------
+        #     # Pessoas ativas
+        #     # -----------------------------------
+
+        #     df_pessoas_ativas = df_pessoas[
+        #         df_pessoas["status"] == "ativo"
+        #     ].copy()
+
+        #     pessoas_ativas_options = df_pessoas_ativas["_id"].astype(str).tolist()
+
+        #     pessoas_options = (
+        #         df_pessoas_ativas["_id"]
+        #         .astype(str)
+        #         .tolist()
+        #     )
+
+        #     coordenador_atual = (
+        #         str(projeto_info.get("coordenador"))
+        #         if projeto_info.get("coordenador")
+        #         else ""
+        #     )
+
+        #     coordenador_options = [""] + pessoas_options
+
+        #     if (
+        #         coordenador_atual and
+        #         coordenador_atual not in coordenador_options
+        #     ):
+        #         coordenador_options.append(
+        #             coordenador_atual
+        #         )
+
+        #     # -----------------------------------
+        #     # Programas
+        #     # -----------------------------------
+
+        #     mapa_programa_str = {
+        #         str(k): v
+        #         for k, v in mapa_programa.items()
+        #     }
+
+        #     programa_options = list(
+        #         mapa_programa_str.keys()
+        #     )
+
+        #     programas_atuais = projeto_info.get(
+        #         "programas",
+        #         []
+        #     )
+
+        #     if not isinstance(programas_atuais, list):
+        #         programas_atuais = []
+
+        #     programas_atuais = [
+        #         str(p)
+        #         for p in programas_atuais
+        #     ]
+
+        #     # -----------------------------------
+        #     # Gestores atuais (normalização segura)
+        #     # -----------------------------------
+        #     gestores_raw = projeto_info.get("gestores", [])
+
+        #     if not isinstance(gestores_raw, list):
+        #         gestores_raw = []
+
+        #     gestores_atuais = [str(g) for g in gestores_raw if g]
+            
+        #     gestores_options = pessoas_ativas_options.copy()
+
+        #     for g in gestores_atuais:
+        #         if g not in gestores_options:
+        #             gestores_options.append(g)
+
+        #     col1, col2, col3 = st.columns(3)
+
+        #     codigo = col1.text_input(
+        #         "Código",
+        #         value=projeto_info.get("codigo", "")
+        #     )
+
+        #     sigla = col2.text_input(
+        #         "Sigla",
+        #         value=projeto_info.get("sigla", "")
+        #     )
+
+        #     col3.text_input(
+        #         "Status",
+        #         value="Estratégico",
+        #         disabled=True
+        #     )
+
+        #     nome_do_projeto = st.text_input(
+        #         "Nome do projeto",
+        #         value=projeto_info.get("nome_do_projeto", "")
+        #     )
+
+        #     col1, col2, col3 = st.columns(3)
+
+        #     programas_selecionados = col1.multiselect(
+        #         "Programa / Área",
+        #         options=programa_options,
+        #         default=programas_atuais,
+        #         format_func=lambda x:
+        #             mapa_programa_str[x],
+        #         placeholder=""
+        #     )
+
+        #     coordenador = col2.selectbox(
+        #         "Coordenador(a)",
+        #         options=coordenador_options,
+        #         index=(
+        #             coordenador_options.index(coordenador_atual)
+        #             if coordenador_atual in coordenador_options
+        #             else 0
+        #         ),
+        #         format_func=lambda x:
+        #             "" if x == "" else
+        #             df_pessoas.loc[
+        #                 df_pessoas["_id"].astype(str) == x,
+        #                 "nome_completo"
+        #             ].values[0]
+        #     )
+
+        #     gestores = col3.multiselect(
+        #         "Gestores(as) do projeto",
+        #         options=gestores_options,
+        #         default=gestores_atuais,
+        #         format_func=lambda x: df_pessoas
+        #             .loc[df_pessoas["_id"].astype(str) == x, "nome_completo"]
+        #             .values[0],
+        #         placeholder=""
+        #     )
+
+        #     st.write("")
+
+        #     submit = st.form_submit_button(
+        #         "Salvar",
+        #         icon=":material/save:",
+        #         type="primary",
+        #         width=200
+        #     )
+
+        #     if submit:
+
+        #         coordenador_objid = (
+        #             bson.ObjectId(coordenador)
+        #             if coordenador else None
+        #         )
+
+        #         programas_objids = [
+        #             bson.ObjectId(p)
+        #             for p in programas_selecionados
+        #         ] if programas_selecionados else []
+
+        #         gestores_objids = [bson.ObjectId(g) for g in gestores] if gestores else []
+
+        #         update_doc = {
+        #             "codigo": codigo,
+        #             "sigla": sigla,
+        #             "nome_do_projeto": nome_do_projeto,
+        #             "status": "Estratégico",
+        #             "tipo_projeto": "estrategico",
+        #             "coordenador": coordenador_objid,
+        #             "programas": programas_objids,
+        #             "gestores": gestores_objids,
+        #         }
+
+        #         projetos_ispn.update_one(
+        #             {"_id": projeto_info["_id"]},
+        #             {"$set": update_doc}
+        #         )
+
+        #         st.success(
+        #             "Projeto estratégico atualizado com sucesso!"
+        #         )
+
+        #         time.sleep(2)
+        #         st.rerun()
+
+        # else:
+
+
+
+
+
+
+
 
 
 ######################################################################################################
@@ -1917,7 +2120,14 @@ programas_disponiveis = sorted(df_projetos_ispn['programa_nome'].unique())
 programa_selecionado = col2.selectbox("Programa", options=["Todos"] + programas_disponiveis, index=0, key='programa_aba1')
 
 # Filtro situação
-situacoes_disponiveis = sorted(df_projetos_ispn['status'].unique())
+# Recupera as situações cadastradas, ignorando valores vazios.
+situacoes_disponiveis = sorted(
+    df_projetos_ispn["status"]
+    .dropna()
+    .astype(str)
+    .unique()
+)
+
 # Inclui Todas como primeira opção
 situacoes_disponiveis = ["Todos"] + situacoes_disponiveis
 # Define índice padrão como "Em andamento", se existir
@@ -3576,6 +3786,9 @@ with tab_projetos:
                 # Verifica permissão de edição (admin, coord. do projeto, coord. de algum programa do projeto, gestor do projeto)
                 # -----------------------------------
 
+
+
+                # Verifica as permissões de edição do projeto.
                 pode_editar = False
 
                 # Admin
@@ -3587,35 +3800,76 @@ with tab_projetos:
                     pode_editar = True
 
                 # Gestores do projeto
-                else:
-                    gestores_projeto = projeto.get("gestores", [])
-                    if not isinstance(gestores_projeto, list):
-                        gestores_projeto = []
+                gestores_projeto = projeto.get("gestores", [])
 
-                    if any(
-                        str(gestor) == str(st.session_state.id_usuario)
-                        for gestor in gestores_projeto
-                    ):
-                        pode_editar = True
+                if not isinstance(gestores_projeto, list):
+                    gestores_projeto = []
 
-                    # Coordenador de algum programa do projeto
-                    else:
-                        ids_programas_projeto = {
-                            str(id_programa)
-                            for id_programa in projeto.get("programas", [])
-                        }
+                if any(
+                    str(gestor) == str(st.session_state.id_usuario)
+                    for gestor in gestores_projeto
+                ):
+                    pode_editar = True
 
-                    ids_programas_coordenados = set(
-                        df_programas.loc[
-                            df_programas["coordenador_id"].astype(str)
-                            == str(st.session_state.id_usuario),
-                            "_id"
-                        ].astype(str)
-                    )
+                # Coordenador de algum programa do projeto
+                ids_programas_projeto = {
+                    str(id_programa)
+                    for id_programa in projeto.get("programas", [])
+                }
 
-                    if ids_programas_projeto.intersection(ids_programas_coordenados):
+                ids_programas_coordenados = set(
+                    df_programas.loc[
+                        df_programas["coordenador_id"].astype(str)
+                        == str(st.session_state.id_usuario),
+                        "_id"
+                    ].astype(str)
+                )
 
-                        pode_editar = True
+                if ids_programas_projeto.intersection(ids_programas_coordenados):
+                    pode_editar = True
+
+
+
+                # pode_editar = False
+
+                # # Admin
+                # if "admin" in st.session_state.tipo_usuario:
+                #     pode_editar = True
+
+                # # Coordenador do projeto
+                # if str(projeto.get("coordenador")) == str(st.session_state.id_usuario):
+                #     pode_editar = True
+
+                # # Gestores do projeto
+                # else:
+                #     gestores_projeto = projeto.get("gestores", [])
+                #     if not isinstance(gestores_projeto, list):
+                #         gestores_projeto = []
+
+                #     if any(
+                #         str(gestor) == str(st.session_state.id_usuario)
+                #         for gestor in gestores_projeto
+                #     ):
+                #         pode_editar = True
+
+                #     # Coordenador de algum programa do projeto
+                #     else:
+                #         ids_programas_projeto = {
+                #             str(id_programa)
+                #             for id_programa in projeto.get("programas", [])
+                #         }
+
+                #     ids_programas_coordenados = set(
+                #         df_programas.loc[
+                #             df_programas["coordenador_id"].astype(str)
+                #             == str(st.session_state.id_usuario),
+                #             "_id"
+                #         ].astype(str)
+                #     )
+
+                #     if ids_programas_projeto.intersection(ids_programas_coordenados):
+
+                #         pode_editar = True
 
 
 
