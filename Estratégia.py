@@ -1898,18 +1898,25 @@ nome_para_id_indicadores = mapa_nome_para_id_indicadores(mapa_nomes_indicadores)
 todas_acoes_programa = carregar_acoes_estrategicas_programas()
 
 # ------------------------------------------------
-# MODO DE EDIÇÃO GLOBAL
+# MODO DE EDIÇÃO GLOBAL (só programa/área "Monitoramento")
 # ------------------------------------------------
 if "modo_edicao" not in st.session_state:
     st.session_state.modo_edicao = False
 
-if set(st.session_state.tipo_usuario) & {"admin", "coordenador(a)"}:
-    col1, col2 = st.columns([5,1])
+pode_editar_pagina = usuario_e_do_monitoramento()
+
+if pode_editar_pagina:
+    col1, col2 = st.columns([5, 1])
     with col2:
         st.toggle(
             "Modo de edição",
             key="modo_edicao"
         )
+
+else:
+    # Garante que o modo de edição fique desligado para quem não é do
+    # Monitoramento (inclusive se o estado vier ligado de outra página)
+    st.session_state.modo_edicao = False
 
 st.write("")
 
